@@ -351,4 +351,74 @@ window.__visor={R:R,S:S,C:cam,plano:null,desenha:function(){}};
 
 })();
 </script>
+<script>
+(function(){       // botao Soldas: a peca em fantasma e so os cordoes do quadro "SOLDAS DESTA PECA"
+if(!window.PECA_PRONTO)return;
+var SD={"t":[["L01b","VT-03, VC-02","MESAS DO W x CHAPA DE PONTA CH44-01 (EIXO X03) - CHAPA RENTE AO PERFIL","CJP TC-U5b","—","2 LADOS","CONTÍNUA","E7018","Fig 5.1 TC-U5b"],["L03b","VT-03, VC-02","ALMA DO W x CHAPA DE PONTA CH44-01 (EIXO X03)","FILETE","10","2 LADOS","CONTÍNUA","E7018","Fig 5.3 / Tab 7.7"]],"k":[1,0],"p":[0,0],"c":[["Filete 10","#009e73"],["CJP TC-U5b","#111111"]],"amp":4.0,"pc":["MESA DE CIMA DA VC-02 x CH44-01","MESA DE BAIXO DA VC-02 x CH44-01","ALMA DA VC-02 x CH44-01"],"d":[[-1.0,0.0,0.0],[0.0,0.0,1.0],[0.0,0.0,-1.0],[1.0,0.0,0.0],[0.0,1.0,0.0],[0.0,-1.0,0.0]],"j":[[0,0,0,0,21,3],[0,0,1,0,21,3],[0,0,0,0,21,3],[0,0,1,0,21,3],[1,0,2,0,21,2],[1,0,2,0,21,2]],"b":[2,154,85560,4250,30030,85560,34750,30030,0,1,3,154,85560,4250,30030,85560,17400,30030,0,1,3,154,85560,21600,30030,85560,34750,30030,0,1,2,154,85560,4250,770,85560,34750,770,0,2,3,154,85560,4250,770,85560,17400,770,0,2,3,154,85560,21600,770,85560,34750,770,0,2,2,154,4440,34750,30030,4440,4250,30030,3,1,3,154,4440,34750,30030,4440,21600,30030,3,1,3,154,4440,17400,30030,4440,4250,30030,3,1,2,154,4440,34750,770,4440,4250,770,3,2,3,154,4440,34750,770,4440,21600,770,3,2,3,154,4440,17400,770,4440,4250,770,3,2,0,100,85560,19995,29260,85560,19995,1540,4,0,0,100,85560,19005,1540,85560,19005,29260,5,0,0,100,4440,19995,1540,4440,19995,29260,4,3,0,100,4440,19005,29260,4440,19005,1540,5,3]};
+// secao 4 = bisel 45 na nervura (b) + filete z por fora; o que entra na chapa nao e ampliado, para nao sair do outro lado
+// soldas: [secao, perna ou espessura (0,1 mm), p0, p1 (0,01 mm), direcao da perna, direcao da altura]; a secao amplia em volta da linha da junta
+var FURO=3,NARIZ=2,REFORCO=4;                 // B-U4b: mesa 3 mais curta, nariz 1~3 · TC-U5b: filete de reforco 4 por dentro
+function secao(k,z,b){var t=z/2;return k==4?[[-b,0],[z,0],[0,z],[0,b]]:k==0?[[0,0],[z,0],[0,z]]:k==1?[[0,-t],[FURO,-t],[FURO,NARIZ-t],[FURO+z-NARIZ,t],[0,t]]:k==2?[[0,t],[0,t-2*z/3],[2*z/3,t]]:[[0,z/3-t],[z/3,-t],[0,-t-REFORCO]];}
+var amp=true,exF=null,fora={},linS=null,jS=null,GS=new THREE.Group(),alvo=[],CB=[],ini=[];S.add(GS);
+(function(){for(var j=0,b=0;j<SD.j.length;j++){ini.push(b);for(var n=SD.j[j][5];n--;b++)CB.push(j);}})();
+var MC=SD.c.map(function(c){return new THREE.MeshLambertMaterial({color:c[1],side:THREE.DoubleSide});}),LC=SD.c.map(function(c){return new THREE.LineBasicMaterial({color:c[1]});});
+function malha(L,mat,lin){var f=amp?SD.amp:1,pos=[],de=[],seg=[];
+  L.forEach(function(b){var i=b*10,B=SD.b,a=SD.d[B[i+8]],u=SD.d[B[i+9]],q=secao(B[i],B[i+1]/10,SD.p[SD.j[CB[b]][0]]),n=q.length,V=[0,1].map(function(e){return q.map(function(c){
+      return [0,1,2].map(function(x){return B[i+2+e*3+x]/100+(B[i]==4&&c[0]<0?1:f)*c[0]*a[x]+f*c[1]*u[x];});});}),t0=pos.length;
+    function T(p,q,r){pos.push(p[0],p[1],p[2],q[0],q[1],q[2],r[0],r[1],r[2]);}
+    for(var k=1;k<n-1;k++){T(V[0][0],V[0][k],V[0][k+1]);T(V[1][0],V[1][k+1],V[1][k]);}
+    for(k=0;k<n;k++){var m=(k+1)%n;T(V[0][k],V[1][k],V[1][m]);T(V[0][k],V[1][m],V[0][m]);}
+    for(k=(pos.length-t0)/9;k--;)de.push(b);
+    for(k=0;k<6;k++)seg.push(B[i+2+k]/100);});
+  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();
+  var m=new THREE.Mesh(g,mat);m.userData.de=de;GS.add(m);
+  if(lin){var l=new THREE.BufferGeometry();l.setAttribute('position',new THREE.Float32BufferAttribute(seg,3));GS.add(new THREE.LineSegments(l,lin));}
+  return m;}
+function mil(n){return String(n).replace(/\B(?=(\d{3})+$)/g,'.');}
+function tipo(l){var t=SD.t[l];return '<i class="sw" style="background:'+SD.c[SD.k[l]][1]+'"></i>'+SD.c[SD.k[l]][0].toUpperCase()+(/^CJP/.test(t[3])?'':' mm')+' · '+t[5]+(SD.p[l]?', POR FORA':'');}
+var SEL=new THREE.MeshLambertMaterial({color:0x00e5ff,side:THREE.DoubleSide}),FAN=new THREE.MeshLambertMaterial({color:0x8a97a3,transparent:true,opacity:.10,depthWrite:false,side:THREE.DoubleSide});
+var INV=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide}),on=false,quer=true,linQ=null,PECAS=meshes,DICA=PADRAO,OPA=em.opacity,$=function(i){return document.getElementById(i);};
+var DICA_S='1 dedo gira · 2 dedos zoom e arrastam · toque numa solda ou numa linha da tabela';
+var pegas=todos.map(function(m){var p=new THREE.Mesh(m.geometry,INV);p.visible=false;S.add(p);return p;});       // so para o Medir alcancar a peca em fantasma
+var css=document.createElement('style');css.textContent="#amp{flex-basis:100%;font-size:13px;font-weight:600;color:#1f2a33;padding-left:4px;text-shadow:0 0 4px #fff,0 0 4px #fff}\n.leg{padding:8px 10px 10px;border-top:1px solid var(--bd)}.lt{font-size:12px;color:var(--mu);margin:0 2px 6px}\n.lc{display:flex;flex-wrap:wrap;gap:6px}.lc+.lc{margin-top:8px}.sep{width:8px}\n.leg button{font:14px Segoe UI,Roboto,Arial,sans-serif;min-height:38px;padding:6px 12px;border:1px solid var(--bd);border-radius:20px;background:var(--btn);color:var(--tx);touch-action:manipulation}\n.leg button.on{border-color:var(--tx)}.jsb button.on{background:var(--on);border-color:var(--on);color:var(--ontx)}.cs:not(.on){opacity:.45;text-decoration:line-through}\n.cs span{color:var(--mu);font-size:12.5px}.leg i.sw,#sel i.sw{display:inline-block;width:15px;height:15px;border-radius:3px;border:1px solid rgba(255,255,255,.9);outline:1px solid rgba(0,0,0,.4);vertical-align:-2px;margin-right:5px}\n#amp{flex-basis:auto;align-self:center}#sd_cx{flex:none;position:relative}\n#sd_bt{position:absolute;left:0;bottom:calc(100% + 8px);width:100%;font:600 14px Segoe UI,Roboto,Arial,sans-serif;min-height:38px;padding:6px 0;border:1px solid #b9c3cc;border-radius:20px;background:rgba(255,255,255,.96);color:#1f2a33;touch-action:manipulation}\n#sd_bt.on{background:#1f4e79;border-color:#1f4e79;color:#fff}body.sd-on #sd_q tbody tr{cursor:pointer}";document.head.appendChild(css);
+var bt=document.createElement('button'),md=$('md_bt'),cx=document.createElement('div');bt.id='sd_bt';bt.textContent='Soldas';bt.setAttribute('aria-pressed','false');
+cx.id='sd_cx';md.parentNode.insertBefore(cx,md);cx.append(bt,md);
+var amp_=document.createElement('div');amp_.id='amp';amp_.hidden=true;$('bar').appendChild(amp_);
+var leg=document.createElement('div');leg.className='leg';leg.hidden=true;leg.innerHTML="<div class=\"lt\">COR DA SOLDA = TIPO E PERNA (mm) · nº de cordões desta peça</div><div class=\"lc\"><button class=\"cs on\" data-c=\"0\"><i class=\"sw\" style=\"background:#009e73\"></i>Filete 10 <span>4</span></button><button class=\"cs on\" data-c=\"1\"><i class=\"sw\" style=\"background:#111111\"></i>CJP TC-U5b <span>12</span></button></div><div class=\"lc jsb\"><button data-a=\"1\" class=\"on\">Ampliado</button><button data-a=\"0\">Tamanho real</button></div>";box.insertAdjacentElement('afterend',leg);
+var h2=[].find.call(document.querySelectorAll('.lista h2'),function(h){return /^SOLDAS DESTA PEÇA/.test(h.textContent);}),linhas=[].slice.call(h2.parentNode.querySelectorAll('tbody tr'));h2.parentNode.id='sd_q';
+function vale(j){return linQ!=null?SD.j[j][1]==linQ:!fora[SD.k[SD.j[j][0]]];}
+function monta(){while(GS.children.length){var o=GS.children[0];GS.remove(o);o.geometry.dispose();}
+  alvo=[];amp=quer&&!document.body.classList.contains('md-on');       // medindo, a solda fica em tamanho real
+  if(on){var P=SD.c.map(function(){return [];});CB.forEach(function(j,b){if(j!=jS&&vale(j))P[SD.k[SD.j[j][0]]].push(b);});
+    P.forEach(function(L,c){if(L.length)alvo.push(malha(L,MC[c],LC[c]));});
+    if(jS!=null){for(var L=[],k=0;k<SD.j[jS][5];k++)L.push(ini[jS]+k);alvo.push(malha(L,SEL));}}
+  GS.children.forEach(function(o){o.userData.__medir=1;});       // o Medir nao pega solda
+  amp_.textContent=amp?'SOLDAS AMPLIADAS '+SD.amp+'x':'SOLDAS EM TAMANHO REAL';
+  leg.querySelectorAll('[data-c]').forEach(function(b){b.classList.toggle('on',!fora[b.dataset.c]);});
+  leg.querySelectorAll('[data-a]').forEach(function(b){b.classList.toggle('on',(b.dataset.a=='1')==amp);});
+  linhas.forEach(function(r,i){r.classList.toggle('on',on&&i==(jS!=null?SD.j[jS][1]:linQ));});}
+function acende(q,j){       // q = linha do quadro, j = junta tocada
+  if(aceso)window.acende(null);linQ=q;jS=j;monta();if(q==null&&j==null){sel.innerHTML=PADRAO;return;}
+  if(j!=null){var J=SD.j[j];sel.innerHTML='<b>'+SD.t[J[0]][0]+'</b> · '+tipo(J[0])+'<div>'+SD.pc[J[2]]+'</div><div class="mu">'+(J[3]?'MONTAGEM':'OFICINA')+'</div>';return;}
+  var n=SD.c.map(function(){return 0;});SD.j.forEach(function(J){if(J[1]==q)n[SD.k[J[0]]]+=J[5];});
+  sel.innerHTML='<b>'+linhas[q].cells[0].textContent+'</b><div>'+SD.c.map(function(c,i){return n[i]?'<i class="sw" style="background:'+c[1]+'"></i>'+c[0]+': '+n[i]+(n[i]>1?' cordões':' cordão'):'';}).filter(Boolean).join(' · ')+'</div>';}
+function toca(e,rc){var R0=[[0,0]];for(var r=5;r<=15;r+=5)for(var a=0;a<8;a++)R0.push([r*Math.cos(a*Math.PI/4),r*Math.sin(a*Math.PI/4)]);   // solda fina: procura em volta do dedo
+  for(var i=0;i<R0.length;i++){ray.setFromCamera({x:(e.clientX+R0[i][0]-rc.left)/rc.width*2-1,y:-(e.clientY+R0[i][1]-rc.top)/rc.height*2+1},cam);
+    var h=ray.intersectObjects(alvo,false);if(h.length){acende(linS,CB[h[0].object.userData.de[h[0].faceIndex]]);return;}}
+  acende(null,null);}
+function liga(v){window.acende(null);on=v;linQ=jS=null;fora={};quer=true;
+  todos.forEach(function(m){if(!m.userData.cheio)m.userData.cheio=m.userData.base;m.material=m.userData.base=v?FAN:m.userData.cheio;});
+  meshes=v?[]:PECAS;em.opacity=v?.13:OPA;PADRAO=v?DICA_S:DICA;sel.innerHTML=PADRAO;amp_.hidden=leg.hidden=!v;
+  bt.classList.toggle('on',v);bt.setAttribute('aria-pressed',v);document.body.classList.toggle('sd-on',v);pega();monta();}
+function pega(){var m=on&&document.body.classList.contains('md-on');pegas.forEach(function(p){p.visible=m;});}
+bt.onclick=function(){liga(!on);};
+new MutationObserver(function(){if(on&&amp!=(quer&&!document.body.classList.contains('md-on')))monta();pega();}).observe(document.body,{attributes:true,attributeFilter:['class']});
+leg.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){fora[b.dataset.c]=!fora[b.dataset.c];acende(null,null);};});
+leg.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){quer=b.dataset.a=='1';monta();};});
+linhas.forEach(function(r,i){r.addEventListener('click',function(){if(!on)return;acende(jS==null&&linQ===i?null:i,null);var y=box.getBoundingClientRect();if(y.bottom<120||y.top>innerHeight-120)box.scrollIntoView({behavior:'smooth',block:'start'});});});
+document.querySelectorAll('[data-s]').forEach(function(r){r.addEventListener('click',function(){if(on&&(linQ!=null||jS!=null)){linQ=jS=null;monta();}});});       // lista de corte: acende a chapa, como sempre
+cv.addEventListener('pointerup',function(e){if(on&&p0&&!multi&&Math.hypot(e.clientX-p0[0],e.clientY-p0[1])<=6)toca(e,cv.getBoundingClientRect());});
+window.__soldas={get on(){return on;},SD:SD,CB:CB,get jS(){return jS;},get linQ(){return linQ;},get amp(){return amp;},get n(){return alvo.reduce(function(s,m){return s+new Set(m.userData.de).size;},0);}};
+})();
+</script>
 </body></html>
